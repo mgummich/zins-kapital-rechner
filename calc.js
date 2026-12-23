@@ -82,14 +82,17 @@ export function berechneDarlehen(finanzierung, anschaffungskosten, jahre) {
   return { zins, tilgung, restschuld };
 }
 
+// Effektiver Steuersatz: Grenzsteuersatz, optional + Solidaritätszuschlag (5,5 % der ESt)
+export const steuerSatz = (config) => config.grenzsteuersatz * (config.soliKirche ? 1.055 : 1);
+
 export function berechneSzenario(config, finanzierung) {
   const { anschaffungskosten, afaBasis } = berechneVorab(config);
   const { afaJahr } = berechneAfa(config, afaBasis, config.jahre);
   const darlehen = berechneDarlehen(finanzierung, anschaffungskosten, config.jahre);
-  const stEff = config.grenzsteuersatz * (config.soliKirche ? 1.055 : 1);
+  const stEff = steuerSatz(config);
 
-  const freiesKapitalStart = Math.max(0, config.verfügbaresKapital - finanzierung.eigenkapital);
-  let portfolioVor = freiesKapitalStart;
+  // Negativ, wenn EK > verfügbares Kapital: Fehlbetrag kostet sollzinsUnterdeckung (kein Geld aus dem Nichts)
+  let portfolioVor = config.verfügbaresKapital - finanzierung.eigenkapital;
 
   const zeilen = [];
   for (let t = 1; t <= config.jahre; t++) {
@@ -163,7 +166,7 @@ export function berechneKennzahlen(reihe, config, finanzierung) {
   // Netto-Liquidationswert: gemeinsam für Verkauf UND IRR-Fallback (Vergleichbarkeit, F3)
   const { anschaffungskosten, afaBasis } = berechneVorab(config);
   const { afaKumuliert } = berechneAfa(config, afaBasis, N);
-  const stEff = config.grenzsteuersatz * (config.soliKirche ? 1.055 : 1);
+  const stEff = steuerSatz(config);
   const vk = config.veräußerungskosten || 0; // Makler, Vorfälligkeitsentschädigung
   const verkaufspreis = reihe[N - 1].immobilienwert;
   let latenteSpekusteuer = 0;
@@ -221,8 +224,11 @@ export function stufenZins(ltv, stufen) {
 export function berechneEKKurve(config, ekParams) {
   const { anschaffungskosten } = berechneVorab(config);
   const beleihungswert = config.kaufpreis * (1 - (ekParams.beleihungswertAbschlag || 0));
+  const eks = [];
+  for (let ek = ekParams.ekMin; ek < ekParams.ekMax - 1e-6; ek += ekParams.schritt) eks.push(ek);
+  eks.push(ekParams.ekMax); // Endpunkt immer prüfen, auch wenn ekMax kein Vielfaches von schritt ist
   const punkte = [];
-  for (let ek = ekParams.ekMin; ek <= ekParams.ekMax + 1e-6; ek += ekParams.schritt) {
+  for (const ek of eks) {
     const darlehen = Math.max(0, anschaffungskosten - ek);
     const ltv = beleihungswert > 0 ? darlehen / beleihungswert : 0; // Basis Beleihungswert (F6)
     const sollzins = stufenZins(ltv, ekParams.stufen);

@@ -8,7 +8,7 @@ const hilfe = {
   grEStSatz: 'Grunderwerbsteuer — zahlst du einmalig beim Kauf ans Finanzamt. Je Bundesland 3,5 % (Bayern/Sachsen) bis 6,5 % (u. a. NRW). Berlin/Hessen 6 %.',
   notarSatz: 'Notar und Grundbucheintrag beim Kauf, üblich rund 1,5 % vom Kaufpreis.',
   maklerSatz: 'Maklerprovision, dein Käuferanteil. Häufig 3,57 %. Ohne Makler: 0.',
-  afaMethode: 'Abschreibungsmethode. „linear" = jedes Jahr gleich viel (Standard). „degressiv" = am Anfang mehr (nur für bestimmte Neubauten). Im Zweifel: linear.',
+  afaMethode: 'Abschreibungsmethode. „linear" = jedes Jahr gleich viel (Standard). „degressiv" = fest 5 % vom Restwert, am Anfang mehr (nur für bestimmte Neubauten); das Feld AfA-Satz gilt dann nicht. Im Zweifel: linear.',
   afaSatz: 'AfA = Abschreibung: den Gebäudewert darfst du jährlich steuerlich abziehen, obwohl du nichts zahlst. Altbau ab 1925: 2 %. Vor 1925: 2,5 %. Neubau ab 2023: 3 %.',
   kaltmieteMonat: 'Monatliche Netto-Kaltmiete (ohne Neben-/Betriebskosten). Aus dem Mietvertrag oder Angebot.',
   mietsteigerung: 'Wie stark die Miete jährlich steigt (Schätzung). Vorsichtig etwa 1,5 %.',
@@ -18,7 +18,7 @@ const hilfe = {
   ruecklageZufuehrung: 'Einzahlung in die Erhaltungsrücklage der Eigentümergemeinschaft. Geld fließt ab, ist aber erst absetzbar, wenn die Gemeinschaft es ausgibt — daher separat. Kein Wert? 0.',
   kostensteigerung: 'Wie stark die laufenden Kosten jährlich steigen. Etwa 1,5 %.',
   grenzsteuersatz: 'Der Anteil, den du auf jeden zusätzlich verdienten Euro an Steuer zahlst (nicht dein Durchschnitt). Anhalt: ~40.000 € Einkommen → ca. 30 %, ~60.000 € → ca. 42 %. Steht im Steuerbescheid.',
-  soliKirche: 'Soli und Kirchensteuer grob mitrechnen? Soli zahlen seit 2021 nur noch Topverdiener. Im Zweifel: Nein.',
+  soliKirche: 'Solidaritätszuschlag (5,5 % der Einkommensteuer) mitrechnen? Zahlen seit 2021 nur noch Topverdiener. Kirchensteuer ist nicht enthalten. Im Zweifel: Nein.',
   jahre: 'Über wie viele Jahre gerechnet wird, z. B. 10, 20 oder 30.',
   wertsteigerung: 'Wie stark die Immobilie pro Jahr im Wert steigt (Annahme). Vorsichtig etwa 2 %.',
   altRendite: 'Was dein nicht ins Objekt gestecktes Geld sonst bringen würde — z. B. breit gestreute ETFs langfristig ~5 % nach Steuer. Dieser Wert entscheidet oft, ob mehr oder weniger Eigenkapital lohnt.',
@@ -32,6 +32,7 @@ const hilfe = {
   zinsbindung: 'Wie viele Jahre der Zinssatz fest gilt (z. B. 10). Danach gilt ein neuer Zins.',
   anschlusszins: 'Geschätzter Zinssatz nach Ablauf der Zinsbindung. Unbekannt — vorsichtig etwas höher ansetzen.',
   finanzierungskosten: 'Einmalige Nebenkosten der Finanzierung (z. B. Disagio, Bereitstellungszinsen). Meist 0.',
+  sondertilgung: 'Zusätzliche Tilgung pro Jahr über die normale Rate hinaus (falls dein Vertrag das erlaubt). Senkt die Restschuld schneller. Meist 0.',
   ek_anfTilgung: 'Anfängliche Tilgung — wie viel Prozent des Kredits du im ersten Jahr zurückzahlst. Üblich 2–3 %.',
   ek_zinsbindung: 'Wie viele Jahre der Zinssatz fest gilt (z. B. 10).',
   ek_anschlusszins: 'Geschätzter Zinssatz nach der Zinsbindung. Vorsichtig etwas höher ansetzen.',
@@ -82,8 +83,9 @@ const finFelder = [
   ['zinsbindung', 'Zinsbindung (Jahre)', { int: true }],
   ['anschlusszins', 'Anschlusszins p.a. (%)', { pct: true }],
   ['finanzierungskosten', 'Finanzierungskosten einmalig (€)', {}],
+  ['sondertilgung', 'Sondertilgung p.a. (€)', {}],
 ];
-const finDefaults = { A: [100000, 3.5, 2.0, 10, 4.0, 0], B: [40000, 3.9, 2.0, 10, 4.0, 0] };
+const finDefaults = { A: [100000, 3.5, 2.0, 10, 4.0, 0, 0], B: [40000, 3.9, 2.0, 10, 4.0, 0, 0] };
 
 function feldHtml(id, label, def, opt) {
   return `<label>${label}<input id="${id}" type="number" inputmode="decimal" step="any" value="${def}" />${hilfeHtml(id)}</label>`;
@@ -93,7 +95,7 @@ function baueFelder() {
   for (const [grp, liste] of Object.entries(felder)) {
     document.getElementById(grp).innerHTML = liste.map(([id, l, d, o]) => feldHtml(id, l, d, o)).join('');
   }
-  const soli = `<details class="erweitert"><summary>Erweitert</summary><div class="grid"><label>Soli & Kirchensteuer<select id="soliKirche"><option value="0">Nein</option><option value="1">Ja</option></select>${hilfeHtml('soliKirche')}</label></div></details>`;
+  const soli = `<details class="erweitert"><summary>Erweitert</summary><div class="grid"><label>Solidaritätszuschlag<select id="soliKirche"><option value="0">Nein</option><option value="1">Ja</option></select>${hilfeHtml('soliKirche')}</label></div></details>`;
   document.getElementById('grpSteuer').insertAdjacentHTML('beforeend', soli);
   const afaMethode = `<label>AfA-Methode<select id="afaMethode"><option value="linear">linear</option><option value="degressiv">degressiv 5%</option></select>${hilfeHtml('afaMethode')}</label>`;
   document.getElementById('grpAfa').insertAdjacentHTML('afterbegin', afaMethode);
@@ -104,7 +106,7 @@ function baueFelder() {
     const basis = finFelder.slice(0, 4).map(([id, l], i) => feld(id, l, i)).join('');
     const erweitert = finFelder.slice(4).map(([id, l], i) => feld(id, l, i + 4)).join('');
     document.getElementById('grpFin' + suffix).innerHTML =
-      basis + `<details class="erweitert"><summary>Erweitert (Anschluss, Finanzierungskosten)</summary><div class="grid">${erweitert}</div></details>`;
+      basis + `<details class="erweitert"><summary>Erweitert (Anschluss, Finanzierungskosten, Sondertilgung)</summary><div class="grid">${erweitert}</div></details>`;
   }
 }
 
@@ -116,12 +118,13 @@ export function leseConfig() {
     kaufpreis: num('kaufpreis'),
     grundstücksanteil: pct('grundstücksanteil'),
     grEStSatz: pct('grEStSatz'), notarSatz: pct('notarSatz'), maklerSatz: pct('maklerSatz'),
-    afaMethode: document.getElementById('afaMethode').value, afaSatz: pct('afaSatz'),
+    afaMethode: document.getElementById('afaMethode').value,
+    afaSatz: document.getElementById('afaMethode').value === 'degressiv' ? 0.05 : pct('afaSatz'), // degressiv: gesetzlich fest 5 %
     kaltmieteMonat: num('kaltmieteMonat'), mietsteigerung: pct('mietsteigerung'), leerstand: pct('leerstand'),
     verwaltung: num('verwaltung'), instandhaltung: num('instandhaltung'),
     ruecklageZufuehrung: num('ruecklageZufuehrung'), kostensteigerung: pct('kostensteigerung'),
     grenzsteuersatz: pct('grenzsteuersatz'), soliKirche: document.getElementById('soliKirche').value === '1',
-    jahre: Math.round(num('jahre')), wertsteigerung: pct('wertsteigerung'), altRendite: pct('altRendite'),
+    jahre: Math.max(1, Math.round(num('jahre'))), /* leeres Feld beim Tippen ≠ 0 Jahre */ wertsteigerung: pct('wertsteigerung'), altRendite: pct('altRendite'),
     sollzinsUnterdeckung: pct('sollzinsUnterdeckung'),
     verfügbaresKapital: num('verfügbaresKapital'), verkaufAktiv: document.getElementById('verkaufAktiv').value === '1',
     veräußerungskosten: num('veräußerungskosten'),
@@ -173,7 +176,7 @@ export function leseFinanzierung(suffix) {
   return {
     eigenkapital: num('eigenkapital_' + suffix), sollzins: pct('sollzins_' + suffix),
     anfTilgung: pct('anfTilgung_' + suffix), zinsbindung: Math.round(num('zinsbindung_' + suffix)),
-    anschlusszins: pct('anschlusszins_' + suffix), sondertilgung: 0,
+    anschlusszins: pct('anschlusszins_' + suffix), sondertilgung: num('sondertilgung_' + suffix),
     finanzierungskosten: num('finanzierungskosten_' + suffix),
   };
 }
@@ -210,12 +213,14 @@ function zeichneChartEl(id, config) {
 export function renderAB() {
   document.getElementById('chartBalken').style.display = '';
   const config = leseConfig();
-  const rA = berechneSzenario(config, leseFinanzierung('A'));
-  const rB = berechneSzenario(config, leseFinanzierung('B'));
-  const kA = berechneKennzahlen(rA, config, leseFinanzierung('A'));
-  const kB = berechneKennzahlen(rB, config, leseFinanzierung('B'));
+  const fA = leseFinanzierung('A');
+  const fB = leseFinanzierung('B');
+  const rA = berechneSzenario(config, fA);
+  const rB = berechneSzenario(config, fB);
+  const kA = berechneKennzahlen(rA, config, fA);
+  const kB = berechneKennzahlen(rB, config, fB);
 
-  const kr = kritischeAltRendite(config, leseFinanzierung('A'), leseFinanzierung('B'));
+  const kr = kritischeAltRendite(config, fA, fB);
   const kpiDaten = [
     ['Cashflow/Monat J1 A', formatEUR(kA.cashflowM1)], ['Cashflow/Monat J1 B', formatEUR(kB.cashflowM1)],
     ['Endvermögen A ★', formatEUR(kA.endvermögen), true], ['Endvermögen B ★', formatEUR(kB.endvermögen), true],
@@ -250,7 +255,7 @@ export function renderAB() {
       scales: { y: { title: { display: true, text: '€' } } } },
   });
 
-  document.getElementById('tabelle').innerHTML = tabelleHtml(rB);
+  document.getElementById('tabelle').innerHTML = `<h4>Szenario A</h4>${tabelleHtml(rA)}<h4>Szenario B</h4>${tabelleHtml(rB)}`;
 
   const cfBesser = kA.cashflowM1 >= kB.cashflowM1 ? 'A' : 'B';
   document.getElementById('klartext').textContent =

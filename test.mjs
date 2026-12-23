@@ -210,6 +210,30 @@ test('berechneEKKurve: Punkte tragen Vermögens-Zusammensetzung', () => {
   }
 });
 
+test('berechneEKKurve: Endpunkt ekMax auch bei krummer Schrittweite', () => {
+  const params = { anfTilgung: 0.02, zinsbindung: 10, anschlusszins: 0.04, stufen, ekMin: 0, ekMax: 110000, schritt: 6000 };
+  const kurve = berechneEKKurve(basisConfig, params);
+  assert.equal(kurve.at(-1).ek, 110000);
+  assert.equal(kurve.at(-2).ek, 108000);
+});
+
+test('berechneSzenario: EK über verfügbarem Kapital erzeugt kein Geld aus dem Nichts', () => {
+  const ev = (ek) => {
+    const f = { ...finA, eigenkapital: ek };
+    return berechneKennzahlen(berechneSzenario(basisConfig, f), basisConfig, f).endvermögen;
+  };
+  // Fehlbetrag 50k wird mit sollzinsUnterdeckung finanziert → nicht besser als voller Einsatz des Kapitals
+  assert.ok(berechneSzenario(basisConfig, { ...finA, eigenkapital: 150000 })[0].portfolio < 0);
+  assert.ok(ev(150000) < ev(100000), `ev150k=${ev(150000)} ev100k=${ev(100000)}`);
+});
+
+test('berechneDarlehen: Sondertilgung senkt Restschuld zusätzlich', () => {
+  const ohne = berechneDarlehen(finB, 333210, 5);
+  const mit = berechneDarlehen({ ...finB, sondertilgung: 5000 }, 333210, 5);
+  assert.ok(Math.abs(mit.tilgung[0] - (ohne.tilgung[0] + 5000)) < 0.01);
+  assert.ok(mit.restschuld[4] < ohne.restschuld[4] - 25000);
+});
+
 export { basisConfig, finA, finB };
 
 import { formatEUR, formatPct } from './format.js';
